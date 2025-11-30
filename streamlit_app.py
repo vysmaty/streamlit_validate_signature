@@ -76,7 +76,7 @@ def validate_signature(file_content, file_name):
     }
 
     try:
-        response = requests.post(url, json=payload, timeout=30)
+        response = requests.post(url, json=payload, timeout=60)
         response.raise_for_status()  # Vyvolá chybu pro status kódy 4xx/5xx
         data = response.json()
         simple_report = data.get("SimpleReport")
