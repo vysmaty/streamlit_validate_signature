@@ -18,7 +18,7 @@ from pypdf import PasswordType, PdfReader
 
 # --- DSS URL Configuration and Selection ---
 PRIMARY_DSS_URL = (
-    "https://dss.of.prostorkolem.cz/services/rest/validation/validateSignature"
+    "none"
 )
 FALLBACK_DSS_URL = "https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/services/rest/validation/validateSignature"
 
@@ -26,7 +26,7 @@ FALLBACK_DSS_URL = "https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo
 @st.cache_data(ttl=300)  # Cache for 5 minutes
 def get_active_dss_url():
     """Checks for DSS endpoint availability and returns the active URL."""
-    st.info(f"Používám validační server Evropské komise: `{FALLBACK_DSS_URL}`")
+    st.info("Používám validační server Evropské komise")
     try:
         requests.head(FALLBACK_DSS_URL, timeout=5)
         return FALLBACK_DSS_URL
@@ -449,14 +449,13 @@ def process_single_file(file_content, file_name, active_dss_url):
 # --- STREAMLIT UI ---
 
 st.set_page_config(page_title="PDF Signature Validator", layout="wide")
-st.title("Pokročilý Validátor PDF Podpisů")
+st.title("Validátor PDF podpisů neboli zatracené EAR")
 st.markdown(
     """
-Tato aplikace detailně analyzuje elektronické podpisy v PDF souborech.
-- Využívá [DSS validační službu](https://ec.europa.eu/digital-building-blocks/DSS/webapp-demo/doc/dss-documentation.html) (primárně soukromý server, záložně EU).
+Tato aplikace analyzuje elektronické podpisy v PDF souborech pro vyhovění požadavkům Stavebního úřadu.
+- Využívá DSS validační službu Evropské unie pro analýzu podpisů a časových razítek.
 - Kontroluje PDF/A shodu.
-- Detekuje různé typy zámků a omezení (včetně DocMDP).
-- Analyzuje časová razítka u podpisů.
+- Detekuje různé typy zámků a omezení.
 """
 )
 
@@ -531,9 +530,11 @@ if uploaded_files and active_dss_url:
         existing_columns = [col for col in column_order if col in df.columns]
         df = df[existing_columns]
 
-        def style_dataframe(df_to_style):
+        def style_dataframe(df_with_tags):
             """Applies CSS styling to the dataframe based on color tags."""
-            styler = pd.DataFrame("", index=df_to_style.index, columns=df_to_style.columns)
+            style_df = pd.DataFrame(
+                "", index=df_with_tags.index, columns=df_with_tags.columns
+            )
             color_map = {
                 "green": "background-color: #28a745; color: white;",
                 "red": "background-color: #dc3545; color: white;",
@@ -550,21 +551,21 @@ if uploaded_files and active_dss_url:
                     return color_map.get(match.group(1), "")
                 return ""
 
-            for col in styler.columns:
-                if df_to_style[col].dtype == "object":
-                    styler[col] = df_to_style[col].apply(apply_color)
-            return styler
+            for col in style_df.columns:
+                if df_with_tags[col].dtype == "object":
+                    style_df[col] = df_with_tags[col].apply(apply_color)
+            return style_df
 
         def clean_tags(val):
             """Removes color tags for display."""
             if not isinstance(val, str):
                 return val
-            return re.sub(r"\[(green|red|yellow|orange1|white)\](.*?)(?:\[/\1\])?", r"\2", val)
-
-        df_display = df.map(clean_tags)
+            # Use a robust regex to remove tags like [color]text[/color]
+            return re.sub(r"\[(green|red|yellow|orange1|white)\](.*?)\[/\1\]", r"\2", val)
 
         st.dataframe(
-            df_display.style.apply(style_dataframe, axis=None), use_container_width=True
+            df.style.apply(style_dataframe, axis=None).format(clean_tags),
+            use_container_width=True,
         )
 
 elif not active_dss_url:
